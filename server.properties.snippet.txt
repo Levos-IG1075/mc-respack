@@ -1,0 +1,5 @@
+# Paste these values into server.properties
+require-resource-pack=true
+resource-pack=https://levos-ig1075.github.io/mc-respack/AcademyPack-87d913b1268c.zip
+resource-pack-id=fd77a672-59fe-4dce-a82f-6935a2fd10aa
+resource-pack-sha1=87d913b1268c3d59134daed5e4b6386c574a829f
