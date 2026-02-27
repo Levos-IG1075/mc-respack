@@ -38,6 +38,7 @@ require_cmd curl
 require_cmd unzip
 require_cmd zip
 require_cmd sha1sum
+require_cmd sort
 
 if ! [[ "${HASH_LEN}" =~ ^[0-9]+$ ]] || [[ "${HASH_LEN}" -lt 6 ]] || [[ "${HASH_LEN}" -gt 40 ]]; then
   echo "HASH_LEN must be an integer between 6 and 40 (current: ${HASH_LEN})" >&2
@@ -48,6 +49,24 @@ if [[ ! -f "${FTBE_JAR}" ]]; then
   echo "FTB Essentials jar not found: ${FTBE_JAR}" >&2
   echo "Set FTBE_JAR=/path/to/ftb-essentials.jar and rerun." >&2
   exit 1
+fi
+
+INVISIBLE_ARMOR_CANDIDATES=()
+shopt -s nullglob
+INVISIBLE_ARMOR_CANDIDATES=("${SCRIPT_DIR}"/Invisible\ Armor\ Model*.zip)
+shopt -u nullglob
+
+if [[ "${#INVISIBLE_ARMOR_CANDIDATES[@]}" -eq 0 ]]; then
+  echo "Invisible Armor zip not found in ${SCRIPT_DIR} (expected: Invisible Armor Model*.zip)" >&2
+  exit 1
+fi
+
+if [[ "${#INVISIBLE_ARMOR_CANDIDATES[@]}" -eq 1 ]]; then
+  INVISIBLE_ARMOR_ZIP="${INVISIBLE_ARMOR_CANDIDATES[0]}"
+else
+  INVISIBLE_ARMOR_ZIP="$(printf '%s\n' "${INVISIBLE_ARMOR_CANDIDATES[@]}" | sort -V | tail -n 1)"
+  echo "Found multiple Invisible Armor zips; using latest by version sort:"
+  echo "  ${INVISIBLE_ARMOR_ZIP}"
 fi
 
 TMP_DIR="$(mktemp -d)"
@@ -64,7 +83,45 @@ mkdir -p "${TMP_DIR}/stage"
 unzip -q "${TMP_DIR}/AcademyPack.zip" -d "${TMP_DIR}/stage"
 
 echo "==> Injecting FTB Essentials language files from: ${FTBE_JAR}"
-unzip -q "${FTBE_JAR}" "assets/ftbessentials/lang/*" -d "${TMP_DIR}/stage"
+unzip -oq "${FTBE_JAR}" "assets/ftbessentials/lang/*" -d "${TMP_DIR}/stage"
+
+echo "==> Merging invisible armor overlay from: ${INVISIBLE_ARMOR_ZIP}"
+unzip -oq "${INVISIBLE_ARMOR_ZIP}" -d "${TMP_DIR}/stage"
+
+echo "==> Forcing all armor model layers to transparent textures"
+ARMOR_DIR="${TMP_DIR}/stage/assets/minecraft/textures/models/armor"
+if [[ ! -d "${ARMOR_DIR}" ]]; then
+  echo "Armor texture directory not found in staging area: ${ARMOR_DIR}" >&2
+  exit 1
+fi
+
+LAYER1_TEMPLATE_SRC="${ARMOR_DIR}/diamond_layer_1.png"
+LAYER2_TEMPLATE_SRC="${ARMOR_DIR}/diamond_layer_2.png"
+if [[ ! -f "${LAYER1_TEMPLATE_SRC}" || ! -f "${LAYER2_TEMPLATE_SRC}" ]]; then
+  echo "Missing transparent armor template files in overlay (diamond_layer_1/2)." >&2
+  exit 1
+fi
+
+LAYER1_TEMPLATE="${TMP_DIR}/transparent_layer_1.png"
+LAYER2_TEMPLATE="${TMP_DIR}/transparent_layer_2.png"
+cp -f "${LAYER1_TEMPLATE_SRC}" "${LAYER1_TEMPLATE}"
+cp -f "${LAYER2_TEMPLATE_SRC}" "${LAYER2_TEMPLATE}"
+
+mapfile -t LAYER1_FILES < <(find "${ARMOR_DIR}" -maxdepth 1 -type f -name '*_layer_1.png' | sort)
+mapfile -t LAYER2_FILES < <(find "${ARMOR_DIR}" -maxdepth 1 -type f -name '*_layer_2.png' | sort)
+
+if [[ "${#LAYER1_FILES[@]}" -eq 0 || "${#LAYER2_FILES[@]}" -eq 0 ]]; then
+  echo "No armor layer textures found to overwrite in: ${ARMOR_DIR}" >&2
+  exit 1
+fi
+
+for armor_layer in "${LAYER1_FILES[@]}"; do
+  cp -f "${LAYER1_TEMPLATE}" "${armor_layer}"
+done
+
+for armor_layer in "${LAYER2_FILES[@]}"; do
+  cp -f "${LAYER2_TEMPLATE}" "${armor_layer}"
+done
 
 echo "==> Removing previous AcademyPack-*.zip files"
 find "${SCRIPT_DIR}" -maxdepth 1 -type f -name "AcademyPack-*.zip" -delete

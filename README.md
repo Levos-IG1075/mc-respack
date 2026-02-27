@@ -24,6 +24,7 @@ What the script does:
 4. Creates `AcademyPack-<hash>.zip` where `<hash>` is derived from the ZIP SHA1
 5. Computes SHA1 and generates UUID
 6. Writes `server.properties.snippet.txt` with values to paste
+Note: releases now merge `Invisible Armor Model*.zip` and make worn armor layers (including Academy custom sets) invisible.
 
 If your FTB Essentials jar path changes:
 
