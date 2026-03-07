@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Rebuilds a versioned Academy resource pack, injects FTB Essentials lang files,
-# and prints server.properties lines for GitHub Pages hosting.
+# Rebuilds a versioned Academy resource pack, injects FTB Essentials and Daycare+
+# lang files, and prints server.properties lines for GitHub Pages hosting.
 #
 # Hardcoded GitHub Pages URL (requested):
 #   https://levos-ig1075.github.io/mc-respack
@@ -10,6 +10,7 @@ set -euo pipefail
 BASE_PACK_URL="${BASE_PACK_URL:-http://135.148.120.176/AcademyPack.zip}"
 PAGES_BASE_URL="https://levos-ig1075.github.io/mc-respack"
 FTBE_JAR="${FTBE_JAR:-../mods/ftb-essentials-fabric-2101.1.9.jar}"
+DAYCARE_JAR="${DAYCARE_JAR:-../mods/daycareplus-1.3.3+1.21.1.jar}"
 HASH_LEN="${HASH_LEN:-12}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -51,6 +52,12 @@ if [[ ! -f "${FTBE_JAR}" ]]; then
   exit 1
 fi
 
+if [[ ! -f "${DAYCARE_JAR}" ]]; then
+  echo "Daycare+ jar not found: ${DAYCARE_JAR}" >&2
+  echo "Set DAYCARE_JAR=/path/to/daycareplus.jar and rerun." >&2
+  exit 1
+fi
+
 INVISIBLE_ARMOR_CANDIDATES=()
 shopt -s nullglob
 INVISIBLE_ARMOR_CANDIDATES=("${SCRIPT_DIR}"/Invisible\ Armor\ Model*.zip)
@@ -84,6 +91,13 @@ unzip -q "${TMP_DIR}/AcademyPack.zip" -d "${TMP_DIR}/stage"
 
 echo "==> Injecting FTB Essentials language files from: ${FTBE_JAR}"
 unzip -oq "${FTBE_JAR}" "assets/ftbessentials/lang/*" -d "${TMP_DIR}/stage"
+
+echo "==> Injecting Daycare+ language files from: ${DAYCARE_JAR}"
+unzip -oq "${DAYCARE_JAR}" "assets/daycareplus/lang/*" -d "${TMP_DIR}/stage"
+
+echo "==> Injecting custom Daycare+ French translation"
+mkdir -p "${TMP_DIR}/stage/assets/daycareplus/lang"
+cp -f "${SCRIPT_DIR}/lang/daycareplus/fr_fr.json" "${TMP_DIR}/stage/assets/daycareplus/lang/fr_fr.json"
 
 echo "==> Merging invisible armor overlay from: ${INVISIBLE_ARMOR_ZIP}"
 unzip -oq "${INVISIBLE_ARMOR_ZIP}" -d "${TMP_DIR}/stage"
